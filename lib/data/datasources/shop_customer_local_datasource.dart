@@ -1,78 +1,44 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../models/customer_model.dart';
-import '../../core/services/firestore_service.dart';
 
 class ShopCustomerLocalDataSource {
-  static const String _collectionName = 'shop_customers';
+  static const String _boxName = 'shop_customers';
 
-  CollectionReference<Map<String, dynamic>> get _collection =>
-      FirestoreService.userCollection(_collectionName);
-
-  String get _activeShopId => FirestoreService.activeShopId;
-
-  bool _matchesShop(Map<String, dynamic> data) {
-    final sId = data['shopId']?.toString();
-    if (_activeShopId == '1') {
-      return sId == null || sId == '1' || sId == 'default';
+  Future<Box<CustomerModel>> get _box async {
+    final authBox = Hive.box('auth');
+    final rawShopId = authBox.get('active_shop_id', defaultValue: '1')?.toString() ?? '1';
+    final shopId = (rawShopId.isEmpty || rawShopId == 'default') ? '1' : rawShopId;
+    if (Hive.isBoxOpen('${_boxName}_$shopId')) {
+      return Hive.box<CustomerModel>('${_boxName}_$shopId');
     }
-    return sId == _activeShopId;
+    return Hive.openBox<CustomerModel>('${_boxName}_$shopId');
   }
 
-  bool _firstFetchDone = false;
-
   Future<List<CustomerModel>> getAllCustomers() async {
-    try {
-      final source = (!_firstFetchDone && FirestoreService.isAuthReady)
-          ? Source.server
-          : Source.serverAndCache;
-      _firstFetchDone = true;
-      final snapshot = await _collection.get(GetOptions(source: source));
-      return snapshot.docs
-          .where((doc) => _matchesShop(doc.data()))
-          .map((doc) => CustomerModel.fromMap(doc.data()))
-          .toList();
-    } catch (e) {
-      try {
-        final snapshot = await _collection.get(const GetOptions(source: Source.cache));
-        return snapshot.docs
-            .where((doc) => _matchesShop(doc.data()))
-            .map((doc) => CustomerModel.fromMap(doc.data()))
-            .toList();
-      } catch (_) {
-        return [];
-      }
-    }
+    final box = await _box;
+    return box.values.toList();
   }
 
   Future<CustomerModel?> getCustomerById(String id) async {
-    try {
-      final doc = await _collection.doc(id).get();
-      if (!doc.exists || doc.data() == null) return null;
-      return CustomerModel.fromMap(doc.data()!);
-    } catch (e) {
-      return null;
-    }
+    final box = await _box;
+    return box.get(id);
   }
 
   Future<void> saveCustomer(CustomerModel customer) async {
-    final map = customer.toMap();
-    map['shopId'] = _activeShopId;
-    map['updatedAt'] = customer.updatedAt.toIso8601String();
-    await _collection.doc(customer.id).set(map, SetOptions(merge: true));
+    final box = await _box;
+    await box.put(customer.id, customer);
   }
 
   Future<void> deleteCustomer(String id) async {
-    await _collection.doc(id).delete();
+    final box = await _box;
+    await box.delete(id);
   }
 
-  Stream<List<CustomerModel>> watchCustomers() {
-    return _collection.snapshots().map((snapshot) {
-      return snapshot.docs
-          .where((doc) => _matchesShop(doc.data()))
-          .map((doc) => CustomerModel.fromMap(doc.data()))
-          .toList();
-    });
+  Stream<List<CustomerModel>> watchCustomers() async* {
+    final box = await _box;
+    yield box.values.toList();
+    yield* box.watch().map((_) => box.values.toList());
   }
 
   Future<List<CustomerModel>> getUnsyncedCustomers() async => [];

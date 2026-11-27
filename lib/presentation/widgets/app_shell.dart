@@ -34,8 +34,8 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   static const _screens = [
     DashboardScreen(),
-    SalesLedgerScreen(),
     ReceiveScreen(),
+    SalesLedgerScreen(),
     CustomersScreen(),
     ShopScreen(),
     ProductsScreen(),
@@ -107,10 +107,10 @@ class _ModernBottomNav extends ConsumerWidget {
 
     final items = [
       _NavItemData(icon: Icons.home_rounded, activeIcon: Icons.home_rounded, label: 'Home'),
+      _NavItemData(icon: Icons.download_rounded, activeIcon: Icons.download_rounded, label: 'Stock Received'),
       _NavItemData(icon: Icons.receipt_long_rounded, activeIcon: Icons.receipt_long_rounded, label: 'Sales'),
-      _NavItemData(icon: Icons.download_rounded, activeIcon: Icons.download_rounded, label: 'Receive'),
-      _NavItemData(icon: Icons.people_rounded, activeIcon: Icons.people_rounded, label: 'Customers'),
-      _NavItemData(icon: Icons.shopping_bag_rounded, activeIcon: Icons.shopping_bag_rounded, label: 'Shop'),
+      _NavItemData(icon: Icons.people_rounded, activeIcon: Icons.people_rounded, label: 'Customers Dept'),
+      _NavItemData(icon: Icons.shopping_bag_rounded, activeIcon: Icons.shopping_bag_rounded, label: 'Supplier Dept'),
       _NavItemData(icon: Icons.storefront_rounded, activeIcon: Icons.storefront_rounded, label: 'Store'),
       _NavItemData(icon: Icons.settings_rounded, activeIcon: Icons.settings_rounded, label: 'Settings'),
     ];
@@ -119,9 +119,9 @@ class _ModernBottomNav extends ConsumerWidget {
 
     return Container(
       color: Theme.of(context).colorScheme.surface,
-      padding: EdgeInsets.fromLTRB(12, 8, 12, bottomPadding + 12),
+      padding: EdgeInsets.fromLTRB(8, 6, 8, bottomPadding + 10),
       child: Container(
-        height: 68,
+        height: 72,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
@@ -208,14 +208,20 @@ class _ModernBottomNav extends ConsumerWidget {
                       AnimatedDefaultTextStyle(
                         duration: const Duration(milliseconds: 250),
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 9,
                           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                           color: isSelected
                               ? AppTheme.primaryColor
                               : const Color(0xFF94A3B8),
-                          letterSpacing: -0.2,
+                          letterSpacing: -0.3,
+                          height: 1.1,
                         ),
-                        child: Text(item.label),
+                        child: Text(
+                          item.label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),

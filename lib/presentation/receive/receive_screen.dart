@@ -131,31 +131,25 @@ Map<String, dynamic> _toReceiveMap(ReceiveEntry r, String shopId) {
   };
 }
 
-final receiveEntriesProvider = StreamProvider<List<ReceiveEntry>>((ref) {
+final receiveBoxProvider = Provider<Box<ReceiveEntry>>((ref) {
   final shopId = ref.watch(activeShopIdProvider);
-  ref.watch(firebaseAuthStateProvider);
-  final col = FirestoreService.userCollection('receive_entries');
-
-  return col.snapshots().map((snapshot) {
-    final list = snapshot.docs
-        .where((doc) {
-          final data = doc.data();
-          final sId = data['shopId']?.toString();
-          return shopId == '1' ? (sId == null || sId == '1' || sId == 'default') : sId == shopId;
-        })
-        .map((doc) => _fromReceiveMap(doc.data()))
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
-    return list;
-  });
+  return Hive.box<ReceiveEntry>('receive_entries_$shopId');
 });
+
+final receiveEntriesProvider = StreamProvider<List<ReceiveEntry>>((ref) async* {
+  final box = ref.watch(receiveBoxProvider);
+  yield _sorted(box);
+  await for (final _ in box.watch()) {
+    yield _sorted(box);
+  }
+});
+
+List<ReceiveEntry> _sorted(Box<ReceiveEntry> box) =>
+    box.values.toList()..sort((a, b) => a.date.compareTo(b.date));
 
 class ReceiveNotifier extends Notifier<void> {
   @override void build() {}
-
-  CollectionReference<Map<String, dynamic>> get _collection =>
-      FirestoreService.userCollection('receive_entries');
-  String get _shopId => FirestoreService.activeShopId;
+  Box<ReceiveEntry> get _box => ref.read(receiveBoxProvider);
 
   Future<void> add({
     required String product,
@@ -180,7 +174,7 @@ class ReceiveNotifier extends Notifier<void> {
       description: description ?? '',
     );
 
-    await _collection.doc(e.id).set(_toReceiveMap(e, _shopId), SetOptions(merge: true));
+    await _box.put(e.id, e);
 
     // Increment inventory if matching product exists
     if (qty > 0 && product.trim().isNotEmpty) {
@@ -195,15 +189,11 @@ class ReceiveNotifier extends Notifier<void> {
   }
 
   Future<void> update(ReceiveEntry e) async {
-    final docRef = _collection.doc(e.id);
-    final oldDoc = await docRef.get();
-    int delta = 0;
-    if (oldDoc.exists && oldDoc.data() != null) {
-      final old = _fromReceiveMap(oldDoc.data()!);
-      delta = e.quantity - old.quantity;
-    }
+    final old = _box.get(e.id);
+    final oldQty = old?.quantity ?? 0;
+    final delta = e.quantity - oldQty;
 
-    await docRef.set(_toReceiveMap(e, _shopId), SetOptions(merge: true));
+    await _box.put(e.id, e);
 
     if (delta != 0 && e.productName.trim().isNotEmpty) {
       try {
@@ -217,21 +207,17 @@ class ReceiveNotifier extends Notifier<void> {
   }
 
   Future<void> delete(String id) async {
-    final docRef = _collection.doc(id);
-    final oldDoc = await docRef.get();
-    if (oldDoc.exists && oldDoc.data() != null) {
-      final old = _fromReceiveMap(oldDoc.data()!);
-      if (old.quantity > 0 && old.productName.trim().isNotEmpty) {
-        try {
-          final allProds = await ref.read(productRepositoryProvider).getAllProducts();
-          final matches = allProds.where((p) => p.name.trim().toLowerCase() == old.productName.trim().toLowerCase());
-          if (matches.isNotEmpty) {
-            await ref.read(productNotifierProvider.notifier).updateQuantity(matches.first.id, -old.quantity);
-          }
-        } catch (_) {}
-      }
+    final old = _box.get(id);
+    if (old != null && old.quantity > 0 && old.productName.trim().isNotEmpty) {
+      try {
+        final allProds = await ref.read(productRepositoryProvider).getAllProducts();
+        final matches = allProds.where((p) => p.name.trim().toLowerCase() == old.productName.trim().toLowerCase());
+        if (matches.isNotEmpty) {
+          await ref.read(productNotifierProvider.notifier).updateQuantity(matches.first.id, -old.quantity);
+        }
+      } catch (_) {}
     }
-    await docRef.delete();
+    await _box.delete(id);
   }
 }
 

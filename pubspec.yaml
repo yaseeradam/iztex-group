@@ -98,6 +98,7 @@ flutter:
     - assets/images/logo_512.png
     - assets/images/logo_apple.png
     - assets/fonts/
+    - assets/offline_seed_data.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -1,73 +1,44 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../models/debt_model.dart';
-import '../../core/services/firestore_service.dart';
 
 class DebtLocalDataSource {
-  static const String _collectionName = 'debts';
+  static const String _boxName = 'debts';
 
-  CollectionReference<Map<String, dynamic>> get _collection =>
-      FirestoreService.userCollection(_collectionName);
-
-  String get _activeShopId => FirestoreService.activeShopId;
-
-  bool _matchesShop(Map<String, dynamic> data) {
-    final sId = data['shopId']?.toString();
-    if (_activeShopId == '1') {
-      return sId == null || sId == '1' || sId == 'default';
+  Future<Box<DebtModel>> get _box async {
+    final authBox = Hive.box('auth');
+    final rawShopId = authBox.get('active_shop_id', defaultValue: '1')?.toString() ?? '1';
+    final shopId = (rawShopId.isEmpty || rawShopId == 'default') ? '1' : rawShopId;
+    if (Hive.isBoxOpen('${_boxName}_$shopId')) {
+      return Hive.box<DebtModel>('${_boxName}_$shopId');
     }
-    return sId == _activeShopId;
+    return Hive.openBox<DebtModel>('${_boxName}_$shopId');
   }
 
-  bool _firstFetchDone = false;
-
   Future<List<DebtModel>> getAllDebts() async {
-    try {
-      final source = (!_firstFetchDone && FirestoreService.isAuthReady)
-          ? Source.server
-          : Source.serverAndCache;
-      _firstFetchDone = true;
-      final snapshot = await _collection.get(GetOptions(source: source));
-      return snapshot.docs
-          .where((doc) => _matchesShop(doc.data()))
-          .map((doc) => DebtModel.fromMap(doc.data()))
-          .toList();
-    } catch (e) {
-      try {
-        final snapshot = await _collection.get(const GetOptions(source: Source.cache));
-        return snapshot.docs
-            .where((doc) => _matchesShop(doc.data()))
-            .map((doc) => DebtModel.fromMap(doc.data()))
-            .toList();
-      } catch (_) {
-        return [];
-      }
-    }
+    final box = await _box;
+    return box.values.toList();
   }
 
   Future<List<DebtModel>> getDebtsByCustomer(String customerId) async {
-    final all = await getAllDebts();
-    return all.where((d) => d.customerId == customerId).toList();
+    final box = await _box;
+    return box.values.where((d) => d.customerId == customerId).toList();
   }
 
   Future<void> saveDebt(DebtModel debt) async {
-    final map = debt.toMap();
-    map['shopId'] = _activeShopId;
-    map['updatedAt'] = debt.updatedAt.toIso8601String();
-    await _collection.doc(debt.id).set(map, SetOptions(merge: true));
+    final box = await _box;
+    await box.put(debt.id, debt);
   }
 
   Future<void> deleteDebt(String id) async {
-    await _collection.doc(id).delete();
+    final box = await _box;
+    await box.delete(id);
   }
 
-  Stream<List<DebtModel>> watchDebts() {
-    return _collection.snapshots().map((snapshot) {
-      return snapshot.docs
-          .where((doc) => _matchesShop(doc.data()))
-          .map((doc) => DebtModel.fromMap(doc.data()))
-          .toList();
-    });
+  Stream<List<DebtModel>> watchDebts() async* {
+    final box = await _box;
+    yield box.values.toList();
+    yield* box.watch().map((_) => box.values.toList());
   }
 
   Future<List<DebtModel>> getUnsyncedDebts() async => [];

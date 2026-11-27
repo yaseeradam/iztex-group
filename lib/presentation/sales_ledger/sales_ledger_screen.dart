@@ -168,30 +168,23 @@ List<SalesLedgerEntry> computeSalesLedgerBalances(List<SalesLedgerEntry> entries
   return list;
 }
 
-final salesLedgerEntriesProvider = StreamProvider<List<SalesLedgerEntry>>((ref) {
+final salesLedgerBoxProvider = Provider<Box<SalesLedgerEntry>>((ref) {
   final shopId = ref.watch(activeShopIdProvider);
-  ref.watch(firebaseAuthStateProvider);
-  final col = FirestoreService.userCollection('sales_ledger');
+  return Hive.box<SalesLedgerEntry>('sales_ledger_$shopId');
+});
 
-  return col.snapshots().map((snapshot) {
-    final list = snapshot.docs
-        .where((doc) {
-          final data = doc.data();
-          final sId = data['shopId']?.toString();
-          return shopId == '1' ? (sId == null || sId == '1' || sId == 'default') : sId == shopId;
-        })
-        .map((doc) => _fromSalesLedgerMap(doc.data()))
-        .toList();
-    return computeSalesLedgerBalances(list);
-  });
+final salesLedgerEntriesProvider = StreamProvider<List<SalesLedgerEntry>>((ref) async* {
+  final box = ref.watch(salesLedgerBoxProvider);
+  yield computeSalesLedgerBalances(box.values.toList());
+  await for (final _ in box.watch()) {
+    yield computeSalesLedgerBalances(box.values.toList());
+  }
 });
 
 class SalesLedgerNotifier extends Notifier<void> {
   @override void build() {}
 
-  CollectionReference<Map<String, dynamic>> get _collection =>
-      FirestoreService.userCollection('sales_ledger');
-  String get _shopId => FirestoreService.activeShopId;
+  Box<SalesLedgerEntry> get _box => ref.read(salesLedgerBoxProvider);
 
   Future<void> addSale({
     required String item,
@@ -235,7 +228,7 @@ class SalesLedgerNotifier extends Notifier<void> {
       costPrice: resolvedCost,
     );
 
-    await _collection.doc(e.id).set(_toSalesLedgerMap(e, _shopId), SetOptions(merge: true));
+    await _box.put(e.id, e);
 
     if (targetId != null) {
       await ref.read(productNotifierProvider.notifier).updateQuantity(targetId, -qty);
@@ -254,14 +247,12 @@ class SalesLedgerNotifier extends Notifier<void> {
       personName: personName,
     );
 
-    await _collection.doc(e.id).set(_toSalesLedgerMap(e, _shopId), SetOptions(merge: true));
+    await _box.put(e.id, e);
   }
 
   Future<void> update(SalesLedgerEntry e, {String? productId}) async {
-    final docRef = _collection.doc(e.id);
-    final oldDoc = await docRef.get();
-    if (oldDoc.exists && oldDoc.data() != null) {
-      final oldEntry = _fromSalesLedgerMap(oldDoc.data()!);
+    final oldEntry = _box.get(e.id);
+    if (oldEntry != null) {
       if (oldEntry.typeIndex == 1) {
         final oldQty = oldEntry.quantity ?? 0;
         final newQty = e.quantity ?? 0;
@@ -280,14 +271,12 @@ class SalesLedgerNotifier extends Notifier<void> {
       }
     }
 
-    await docRef.set(_toSalesLedgerMap(e, _shopId), SetOptions(merge: true));
+    await _box.put(e.id, e);
   }
 
   Future<void> delete(String id) async {
-    final docRef = _collection.doc(id);
-    final oldDoc = await docRef.get();
-    if (oldDoc.exists && oldDoc.data() != null) {
-      final entry = _fromSalesLedgerMap(oldDoc.data()!);
+    final entry = _box.get(id);
+    if (entry != null) {
       if (entry.typeIndex == 1) {
         final qty = entry.quantity ?? 0;
         if (qty > 0 && entry.inItem != null) {
@@ -299,7 +288,7 @@ class SalesLedgerNotifier extends Notifier<void> {
         }
       }
     }
-    await docRef.delete();
+    await _box.delete(id);
   }
 }
 

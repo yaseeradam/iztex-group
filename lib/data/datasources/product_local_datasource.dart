@@ -1,81 +1,44 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../models/product_model.dart';
-import '../../core/services/firestore_service.dart';
 
 class ProductLocalDataSource {
-  static const String _collectionName = 'products';
+  static const String _boxName = 'products';
 
-  CollectionReference<Map<String, dynamic>> get _collection =>
-      FirestoreService.userCollection(_collectionName);
-
-  String get _activeShopId => FirestoreService.activeShopId;
-
-  bool _matchesShop(Map<String, dynamic> data) {
-    final sId = data['shopId']?.toString();
-    if (_activeShopId == '1') {
-      return sId == null || sId == '1' || sId == 'default';
+  Future<Box<ProductModel>> get _box async {
+    final authBox = Hive.box('auth');
+    final rawShopId = authBox.get('active_shop_id', defaultValue: '1')?.toString() ?? '1';
+    final shopId = (rawShopId.isEmpty || rawShopId == 'default') ? '1' : rawShopId;
+    if (Hive.isBoxOpen('${_boxName}_$shopId')) {
+      return Hive.box<ProductModel>('${_boxName}_$shopId');
     }
-    return sId == _activeShopId;
+    return Hive.openBox<ProductModel>('${_boxName}_$shopId');
   }
 
-  bool _firstFetchDone = false;
-
   Future<List<ProductModel>> getAllProducts() async {
-    try {
-      // On first load after auth resolves, force a server fetch to bypass
-      // stale iOS Safari offline Firestore cache (which shows empty data).
-      final source = (!_firstFetchDone && FirestoreService.isAuthReady)
-          ? Source.server
-          : Source.serverAndCache;
-      _firstFetchDone = true;
-      final snapshot = await _collection.get(GetOptions(source: source));
-      return snapshot.docs
-          .where((doc) => _matchesShop(doc.data()))
-          .map((doc) => ProductModel.fromMap(doc.data()))
-          .toList();
-    } catch (e) {
-      // If server fetch fails (offline), fall back to cache
-      try {
-        final snapshot = await _collection.get(const GetOptions(source: Source.cache));
-        return snapshot.docs
-            .where((doc) => _matchesShop(doc.data()))
-            .map((doc) => ProductModel.fromMap(doc.data()))
-            .toList();
-      } catch (_) {
-        return [];
-      }
-    }
+    final box = await _box;
+    return box.values.toList();
   }
 
   Future<ProductModel?> getProductById(String id) async {
-    try {
-      final doc = await _collection.doc(id).get();
-      if (!doc.exists || doc.data() == null) return null;
-      return ProductModel.fromMap(doc.data()!);
-    } catch (e) {
-      return null;
-    }
+    final box = await _box;
+    return box.get(id);
   }
 
   Future<void> saveProduct(ProductModel product) async {
-    final map = product.toMap();
-    map['shopId'] = _activeShopId;
-    map['updatedAt'] = product.updatedAt.toIso8601String();
-    await _collection.doc(product.id).set(map, SetOptions(merge: true));
+    final box = await _box;
+    await box.put(product.id, product);
   }
 
   Future<void> deleteProduct(String id) async {
-    await _collection.doc(id).delete();
+    final box = await _box;
+    await box.delete(id);
   }
 
-  Stream<List<ProductModel>> watchProducts() {
-    return _collection.snapshots().map((snapshot) {
-      return snapshot.docs
-          .where((doc) => _matchesShop(doc.data()))
-          .map((doc) => ProductModel.fromMap(doc.data()))
-          .toList();
-    });
+  Stream<List<ProductModel>> watchProducts() async* {
+    final box = await _box;
+    yield box.values.toList();
+    yield* box.watch().map((_) => box.values.toList());
   }
 
   Future<List<ProductModel>> getUnsyncedProducts() async => [];

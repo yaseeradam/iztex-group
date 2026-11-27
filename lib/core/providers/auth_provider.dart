@@ -255,11 +255,13 @@ class AuthNotifier extends Notifier<AuthState> {
     // Dynamically open all shop-specific boxes
     await Hive.openBox<ProductModel>('products_$actualId');
     await Hive.openBox<CustomerModel>('customers_$actualId');
+    await Hive.openBox<CustomerModel>('shop_customers_$actualId');
     await Hive.openBox<DebtModel>('debts_$actualId');
     await Hive.openBox<SaleModel>('sales_$actualId');
     await Hive.openBox('customer_ledger_$actualId');
     await Hive.openBox('receive_orders_$actualId');
     await Hive.openBox<LedgerEntry>('ledger_entries_$actualId');
+    await Hive.openBox<LedgerEntry>('shop_ledger_entries_$actualId');
     await Hive.openBox<ReceiveEntry>('receive_entries_$actualId');
     await Hive.openBox<SalesLedgerEntry>('sales_ledger_$actualId');
 
