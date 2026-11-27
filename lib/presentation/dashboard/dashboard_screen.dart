@@ -230,42 +230,28 @@ class _HeroBanner extends StatelessWidget {
                   ],
                 ),
               ),
-              GestureDetector(
-                onTap: onSyncTap,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white.withOpacity(0.25)),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (isSyncing)
-                      const SizedBox(width: 10, height: 10,
-                          child: CircularProgressIndicator(strokeWidth: 1.5, color: Colors.white))
-                    else
-                      Container(width: 7, height: 7,
-                          decoration: BoxDecoration(
-                            color: syncStatus == SyncStatus.error
-                                ? const Color(0xFFEF4444)
-                                : isPending
-                                    ? AppTheme.warningColor
-                                    : const Color(0xFF4ADE80),
-                            shape: BoxShape.circle,
-                          )),
-                    const SizedBox(width: 6),
-                    Text(
-                      isSyncing
-                          ? 'Syncing'
-                          : syncStatus == SyncStatus.error
-                              ? 'Sync Failed'
-                              : isPending
-                                  ? 'Pending'
-                                  : 'Synced',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
-                    ),
-                  ]),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white.withOpacity(0.25)),
                 ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF4ADE80),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'Offline Ready',
+                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ]),
               ),
             ],
           ),

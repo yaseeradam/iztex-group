@@ -262,6 +262,15 @@
   </script>
 
   <script>
+    // Register offline-first Service Worker for PWA offline support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('sw.js').catch(function(err) {
+          console.warn('SW registration failed:', err);
+        });
+      });
+    }
+
     // Dynamically load flutter_bootstrap.js with cache-busting timestamp
     var bootstrapScript = document.createElement('script');
     bootstrapScript.src = 'flutter_bootstrap.js?v=' + Date.now();
