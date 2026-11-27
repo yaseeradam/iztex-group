@@ -4,7 +4,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../analytics/weekly_sales_screen.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
@@ -19,7 +18,6 @@ import '../../core/providers/repository_providers.dart';
 import '../../domain/entities/product.dart';
 import '../products/product_provider.dart';
 import '../../core/services/pending_sync_tracker.dart';
-import '../../core/services/firestore_service.dart';
 
 // ── Model ──────────────────────────────────────────────────────────────────
 
