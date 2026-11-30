@@ -30,6 +30,7 @@ class OfflineSeedService {
         await authBox.put('shops_list', [defaultShop]);
         await authBox.put('active_shop_id', '1');
         await authBox.put('shop_name', 'IZTEX GROUP');
+        await authBox.put('email', 'iztexgroup@gmail.com');
         await authBox.put('logged_in', true);
       }
 

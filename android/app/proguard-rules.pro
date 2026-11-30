@@ -1,3 +1,6 @@
+# App Activity
+-keep class com.iztexgroup.shop_manager.** { *; }
+
 # Flutter
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }
